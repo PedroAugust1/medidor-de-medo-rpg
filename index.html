@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medidor de Medo - RPG</title>
+    <style>
+        body { font-family: 'Courier New', Courier, monospace; background-color: #0e0e0e; color: #e0e0e0; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        h1 { color: #8b0000; text-transform: uppercase; letter-spacing: 5px; text-shadow: 2px 2px #000; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; width: 100%; max-width: 1000px; }
+        .card { background: #1a1a1a; padding: 20px; border: 1px solid #333; border-radius: 8px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        .nome { font-size: 1.5rem; margin-bottom: 10px; color: #ccc; }
+        .barra-bg { background: #333; height: 25px; border-radius: 12px; overflow: hidden; margin-bottom: 10px; border: 1px solid #444; }
+        .barra-fill { height: 100%; width: 0%; transition: width 0.5s ease-in-out, background-color 0.5s; background-color: #2ecc71; }
+        .controles { margin-top: 15px; display: none; }
+        input[type=range] { width: 100%; cursor: pointer; accent-color: #8b0000; }
+        .percent { font-weight: bold; font-size: 1.2rem; color: #fff; }
+    </style>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+</head>
+<body>
+
+    <h1>Status de Medo</h1>
+    <div id="status-mestre" style="color: #666; margin-bottom: 20px; font-size: 0.9rem; font-style: italic;">Modo Observador</div>
+
+    <div class="grid" id="personagens-container"></div>
+
+    <script>
+        // 1. CONFIGURAÇÃO DO FIREBASE
+        const firebaseConfig = {
+            apiKey: "AIzaSyDbEfqabBF4CJRSE6k9aDJeoG8FFvoFIaE",
+            authDomain: "rpg---medo.firebaseapp.com",
+            databaseURL: "https://rpg---medo-default-rtdb.firebaseio.com",
+            projectId: "rpg---medo",
+            storageBucket: "rpg---medo.firebasestorage.app",
+            messagingSenderId: "315269807326",
+            appId: "1:315269807326:web:81c1c9075785471816564f"
+        };
+
+        // 2. INICIA O FIREBASE
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // 3. LÓGICA DO SITE
+        const nomes = ["Ysabella", "Kira", "Olavo", "Callebe", "???", "Renan"];
+        const container = document.getElementById('personagens-container');
+        
+        // Verifica se é o Mestre
+        const urlParams = new URLSearchParams(window.location.search);
+        const ehMestre = urlParams.has('mestre');
+        
+        if(ehMestre) {
+            const statusMsg = document.getElementById('status-mestre');
+            statusMsg.innerText = "⚠️ MESTRE: CONTROLES ATIVOS";
+            statusMsg.style.color = "#ff4444";
+        }
+
+        // Desenha os cartões na tela
+        nomes.forEach(nome => {
+            const idSafe = nome.replace("?", "unknown");
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <div class="nome">${nome}</div>
+                <div class="barra-bg"><div id="barra-${idSafe}" class="barra-fill"></div></div>
+                <div class="percent" id="texto-${idSafe}">0%</div>
+                <div class="controles" id="ctrl-${idSafe}">
+                    <input type="range" min="0" max="100" value="0" oninput="atualizarBanco('${nome}', this.value)">
+                </div>
+            `;
+            container.appendChild(card);
+            
+            if(ehMestre) {
+                document.getElementById(`ctrl-${idSafe}`).style.display = 'block';
+            }
+        });
+
+        // 4. FUNÇÃO PARA ATUALIZAR O BANCO
+        window.atualizarBanco = function(nome, valor) {
+            db.ref('medo/' + nome).set(parseInt(valor));
+        };
+
+        // 5. ESCUTAR MUDANÇAS EM TEMPO REAL
+        db.ref('medo/').on('value', (snapshot) => {
+            const dados = snapshot.val();
+            if (dados) {
+                for (const nome in dados) {
+                    const valor = dados[nome];
+                    const idSafe = nome.replace("?", "unknown");
+                    const barra = document.getElementById('barra-' + idSafe);
+                    const texto = document.getElementById('texto-' + idSafe);
+                    
+                    if(barra) {
+                        barra.style.width = valor + "%";
+                        texto.innerText = valor + "%";
+                        
+                        if(valor < 35) barra.style.backgroundColor = "#2ecc71"; // Verde
+                        else if(valor < 70) barra.style.backgroundColor = "#f1c40f"; // Amarelo
+                        else barra.style.backgroundColor = "#e74c3c"; // Vermelho
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
